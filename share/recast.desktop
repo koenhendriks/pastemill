@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Recast
+Comment=Convert JSON, Base64, URLs, JWTs, timestamps, hashes, and UUIDs
+Comment[da]=Konverter JSON, Base64, URL'er, JWT'er, tidsstempler, hashes og UUID'er
+Comment[nl]=Converteer JSON, Base64, URL's, JWT's, tijdstempels, hashes en UUID's
+Exec=recast
+Icon=recast
+Terminal=false
+Categories=Development;
+Keywords=json;base64;url;jwt;timestamp;unix;hash;sha256;md5;uuid;
+StartupWMClass=recast
