@@ -1,8 +1,8 @@
-# Recast
+# Pastemill
 
 Paste text, get it converted. A small developer toolbox for [Omarchy](https://omarchy.org) that lives in the terminal, driven from the keyboard or the mouse.
 
-![Recast tidying a YAML file](docs/screenshot.png)
+![Pastemill tidying a YAML file](docs/screenshot.png)
 
 - **Format** JSON, JSON5, YAML, TOML, XML, HTML, CSS, SQL, shell, JavaScript and TypeScript, PHP, GraphQL, and Markdown. It works out the language by itself, or you pick it with Ctrl+E. JSON can be minified too.
 - **Base64** and **URL** encoding and decoding, including the URL-safe Base64 alphabet.
@@ -15,19 +15,19 @@ Everything happens on your machine, and nothing you paste is saved. The clipboar
 
 ## In a terminal
 
-Launched from the app launcher, Recast opens a [foot](https://codeberg.org/dnkl/foot) window of its own. Run `recast` in a terminal and it opens right there instead, on its own and without the tray; `recast open` gives the window from there too.
+Launched from the app launcher, Pastemill opens a [foot](https://codeberg.org/dnkl/foot) window of its own. Run `pastemill` in a terminal and it opens right there instead, on its own and without the tray; `pastemill open` gives the window from there too.
 
 Alt works in place of Ctrl in every shortcut, for terminals that keep some for themselves, as ghostty does with Ctrl+Enter and Ctrl+Tab.
 
 ## In the tray
 
-Recast puts an icon in the tray. Click it for a panel that hangs from the bar over your other windows, and click it again, or press Escape, to close it. The panel stays up while you copy something from another window. Launching Recast gives an ordinary window instead, and takes along what was in the panel. Closing either one clears what you pasted and leaves the icon.
+Pastemill puts an icon in the tray. Click it for a panel that hangs from the bar over your other windows, and click it again, or press Escape, to close it. The panel stays up while you copy something from another window. Launching Pastemill gives an ordinary window instead, and takes along what was in the panel. Closing either one clears what you pasted and leaves the icon.
 
-`recast popover` opens and closes the panel too, for a key binding. `recast tray` starts with only the icon. To have it there from login:
+`pastemill popover` opens and closes the panel too, for a key binding. `pastemill tray` starts with only the icon. To have it there from login:
 
 ```bash
 mkdir -p ~/.config/autostart
-sed "s|^Exec=recast|Exec=$(command -v recast)|" share/recast-tray.desktop > ~/.config/autostart/recast-tray.desktop
+sed "s|^Exec=pastemill|Exec=$(command -v pastemill)|" share/pastemill-tray.desktop > ~/.config/autostart/pastemill-tray.desktop
 ```
 
 ## Shortcuts
@@ -50,28 +50,28 @@ sed "s|^Exec=recast|Exec=$(command -v recast)|" share/recast-tray.desktop > ~/.c
 
 ## Install
 
-Recast is for Linux with Wayland. The panel hangs from the bar on Hyprland; anywhere else it opens as an ordinary window. It follows Omarchy's theme and language, and has a dark theme and English without it.
+Pastemill is for Linux with Wayland. The panel hangs from the bar on Hyprland; anywhere else it opens as an ordinary window. It follows Omarchy's theme and language, and has a dark theme and English without it.
 
 It needs Rust 1.91 or newer to build. On Arch:
 
 ```bash
-git clone https://github.com/koenhendriks/recast
-cd recast
+git clone https://github.com/koenhendriks/pastemill
+cd pastemill
 sudo pacman -S --needed rust foot wl-clipboard prettier taplo-cli shfmt python-sqlparse libxml2
 bin/install
 ```
 
-That puts it under `~/.local`; `bin/install /some/prefix` puts it elsewhere. To remove it, quit Recast and delete what was installed:
+That puts it under `~/.local`; `bin/install /some/prefix` puts it elsewhere. To remove it, quit Pastemill and delete what was installed:
 
 ```bash
-rm -r ~/.local/bin/recast ~/.local/share/applications/recast.desktop \
-  ~/.local/share/icons/hicolor/scalable/apps/recast.svg ~/.local/share/licenses/recast
+rm -r ~/.local/bin/pastemill ~/.local/share/applications/pastemill.desktop \
+  ~/.local/share/icons/hicolor/scalable/apps/pastemill.svg ~/.local/share/licenses/pastemill
 ```
 
-Mago, for PHP, isn't in Arch's repositories: install it with `mise use -g mago` or from the AUR. All the formatters are optional to run Recast, and needed for its tests.
+Mago, for PHP, isn't in Arch's repositories: install it with `mise use -g mago` or from the AUR. All the formatters are optional to run Pastemill, and needed for its tests.
 
 
-JSON is formatted by Recast itself, keeping key order and numbers exactly as written. The other languages go through `prettier`, `taplo`, `shfmt`, `sqlformat`, `xmllint`, and [`mago`](https://github.com/carthage-software/mago); without one of them, Recast names the package to install.
+JSON is formatted by Pastemill itself, keeping key order and numbers exactly as written. The other languages go through `prettier`, `taplo`, `shfmt`, `sqlformat`, `xmllint`, and [`mago`](https://github.com/carthage-software/mago); without one of them, Pastemill names the package to install.
 
 ## Contributing
 

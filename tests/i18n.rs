@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use fancy_regex::Regex;
-use recast::i18n::{Language, msg};
+use pastemill::i18n::{Language, msg};
 
 type Catalog = BTreeMap<String, String>;
 

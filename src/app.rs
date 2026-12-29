@@ -1,4 +1,4 @@
-//! What a Recast window holds, and what keys, clicks, and pastes do to it.
+//! What a Pastemill window holds, and what keys, clicks, and pastes do to it.
 //! Drawing it is view.rs; the terminal it runs in is terminal.rs.
 
 use std::time::{Duration, Instant};

@@ -7,11 +7,11 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use recast::app::Saved;
-use recast::convert::Tool;
-use recast::daemon::{Daemon, Event, ToDaemon, ToWindow, command, listen, receive, send};
-use recast::desktop::{Desktop, Monitor, place};
-use recast::tray::{TrayEvent, icon};
+use pastemill::app::Saved;
+use pastemill::convert::Tool;
+use pastemill::daemon::{Daemon, Event, ToDaemon, ToWindow, command, listen, receive, send};
+use pastemill::desktop::{Desktop, Monitor, place};
+use pastemill::tray::{TrayEvent, icon};
 
 #[derive(Clone, Default)]
 struct Fake(Arc<Mutex<Vec<&'static str>>>);
@@ -30,7 +30,7 @@ impl Desktop for Fake {
     }
 }
 
-struct Recast {
+struct Pastemill {
     daemon: RefCell<Daemon<Fake>>,
     events: Receiver<Event>,
     socket: PathBuf,
@@ -38,10 +38,10 @@ struct Recast {
     _folder: tempfile::TempDir,
 }
 
-impl Recast {
+impl Pastemill {
     fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let socket = folder.path().join("recast/instance.sock");
+        let socket = folder.path().join("pastemill/instance.sock");
         assert!(!command(&socket, &ToDaemon::Open));
         let (sender, events) = channel();
         listen(&socket, sender).unwrap();
@@ -95,93 +95,93 @@ impl Client {
 }
 
 #[test]
-fn a_second_recast_asks_the_first() {
-    let recast = Recast::new();
-    let mode = std::fs::metadata(&recast.socket).unwrap().permissions().mode();
+fn a_second_pastemill_asks_the_first() {
+    let pastemill = Pastemill::new();
+    let mode = std::fs::metadata(&pastemill.socket).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
     // A plain word, as a script could send it.
-    UnixStream::connect(&recast.socket).unwrap().write_all(b"open\nnonsense\n").unwrap();
-    assert_eq!(recast.did(), ["window"]);
+    UnixStream::connect(&pastemill.socket).unwrap().write_all(b"open\nnonsense\n").unwrap();
+    assert_eq!(pastemill.did(), ["window"]);
     // Launched twice in a hurry, it still opens once.
-    assert!(command(&recast.socket, &ToDaemon::Open));
-    assert_eq!(recast.did(), Vec::<&str>::new());
-    let (_window, _) = recast.window(false);
-    assert!(command(&recast.socket, &ToDaemon::Open));
-    assert_eq!(recast.did(), ["focus"]);
+    assert!(command(&pastemill.socket, &ToDaemon::Open));
+    assert_eq!(pastemill.did(), Vec::<&str>::new());
+    let (_window, _) = pastemill.window(false);
+    assert!(command(&pastemill.socket, &ToDaemon::Open));
+    assert_eq!(pastemill.did(), ["focus"]);
 }
 
 #[test]
 fn the_tray_opens_and_closes_the_panel() {
-    let recast = Recast::new();
-    recast.tray(TrayEvent::Available);
-    recast.tray(TrayEvent::Click);
-    assert_eq!(recast.did(), ["panel at pointer"]);
-    let (mut panel, _) = recast.window(true);
-    recast.tray(TrayEvent::Open);
-    assert_eq!(recast.did(), Vec::<&str>::new());
-    recast.tray(TrayEvent::Click);
+    let pastemill = Pastemill::new();
+    pastemill.tray(TrayEvent::Available);
+    pastemill.tray(TrayEvent::Click);
+    assert_eq!(pastemill.did(), ["panel at pointer"]);
+    let (mut panel, _) = pastemill.window(true);
+    pastemill.tray(TrayEvent::Open);
+    assert_eq!(pastemill.did(), Vec::<&str>::new());
+    pastemill.tray(TrayEvent::Click);
     assert_eq!(panel.hear(), ToWindow::Close);
     drop(panel);
-    recast.work();
-    assert!(!recast.daemon.borrow().done());
+    pastemill.work();
+    assert!(!pastemill.daemon.borrow().done());
 
-    assert!(command(&recast.socket, &ToDaemon::Popover));
-    assert_eq!(recast.did(), ["panel"]);
+    assert!(command(&pastemill.socket, &ToDaemon::Popover));
+    assert_eq!(pastemill.did(), ["panel"]);
 }
 
 #[test]
 fn an_open_window_is_brought_forward() {
-    let recast = Recast::new();
-    recast.tray(TrayEvent::Available);
-    let (_window, _) = recast.window(false);
-    recast.tray(TrayEvent::Click);
-    recast.tray(TrayEvent::Open);
-    recast.tray(TrayEvent::Window);
-    assert_eq!(recast.did(), ["focus", "focus", "focus"]);
+    let pastemill = Pastemill::new();
+    pastemill.tray(TrayEvent::Available);
+    let (_window, _) = pastemill.window(false);
+    pastemill.tray(TrayEvent::Click);
+    pastemill.tray(TrayEvent::Open);
+    pastemill.tray(TrayEvent::Window);
+    assert_eq!(pastemill.did(), ["focus", "focus", "focus"]);
 }
 
 #[test]
 fn the_text_moves_from_the_panel_to_a_window_only() {
-    let recast = Recast::new();
-    recast.tray(TrayEvent::Available);
-    let (mut panel, start) = recast.window(true);
+    let pastemill = Pastemill::new();
+    pastemill.tray(TrayEvent::Available);
+    let (mut panel, start) = pastemill.window(true);
     assert_eq!(start, ToWindow::Start { saved: Saved::default(), text: String::new() });
     let saved = Saved { tool: Tool::Hash, ..Saved::default() };
     panel.say(&ToDaemon::Saved(saved));
-    assert!(command(&recast.socket, &ToDaemon::Open));
-    recast.work();
+    assert!(command(&pastemill.socket, &ToDaemon::Open));
+    pastemill.work();
     assert_eq!(panel.hear(), ToWindow::Take);
     panel.say(&ToDaemon::Text("two\n\"lines\"".into()));
     drop(panel);
-    assert_eq!(recast.did(), ["window"]);
-    let (window, start) = recast.window(false);
+    assert_eq!(pastemill.did(), ["window"]);
+    let (window, start) = pastemill.window(false);
     assert_eq!(start, ToWindow::Start { saved, text: "two\n\"lines\"".into() });
 
     // Closed, the text is gone, but not which tool it was on.
     drop(window);
-    recast.work();
-    let (_window, start) = recast.window(false);
+    pastemill.work();
+    let (_window, start) = pastemill.window(false);
     assert_eq!(start, ToWindow::Start { saved, text: String::new() });
 }
 
 #[test]
 fn without_a_tray_the_last_window_ends_it() {
-    let recast = Recast::new();
-    let (window, _) = recast.window(false);
-    assert!(!recast.daemon.borrow().done());
+    let pastemill = Pastemill::new();
+    let (window, _) = pastemill.window(false);
+    assert!(!pastemill.daemon.borrow().done());
     drop(window);
-    recast.work();
-    assert!(recast.daemon.borrow().done());
+    pastemill.work();
+    assert!(pastemill.daemon.borrow().done());
 }
 
 #[test]
 fn quitting_closes_the_window_too() {
-    let recast = Recast::new();
-    recast.tray(TrayEvent::Available);
-    let (mut window, _) = recast.window(false);
-    recast.tray(TrayEvent::Quit);
+    let pastemill = Pastemill::new();
+    pastemill.tray(TrayEvent::Available);
+    let (mut window, _) = pastemill.window(false);
+    pastemill.tray(TrayEvent::Quit);
     assert_eq!(window.hear(), ToWindow::Close);
-    assert!(recast.daemon.borrow().done());
+    assert!(pastemill.daemon.borrow().done());
 }
 
 #[test]

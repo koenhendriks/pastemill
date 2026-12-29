@@ -43,15 +43,15 @@ impl Tray {
 
 impl ksni::Tray for Tray {
     fn id(&self) -> String {
-        "recast".into()
+        "pastemill".into()
     }
 
     fn title(&self) -> String {
-        "Recast".into()
+        "Pastemill".into()
     }
 
     fn tool_tip(&self) -> ToolTip {
-        ToolTip { title: "Recast".into(), ..Default::default() }
+        ToolTip { title: "Pastemill".into(), ..Default::default() }
     }
 
     fn icon_pixmap(&self) -> Vec<Icon> {
@@ -64,9 +64,9 @@ impl ksni::Tray for Tray {
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
-            self.item(key("Open Recast"), TrayEvent::Open),
+            self.item(key("Open Pastemill"), TrayEvent::Open),
             self.item(key("Open as a window"), TrayEvent::Window),
-            self.item(key("Quit Recast"), TrayEvent::Quit),
+            self.item(key("Quit Pastemill"), TrayEvent::Quit),
         ]
     }
 

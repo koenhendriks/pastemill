@@ -3,8 +3,8 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use ratatui::style::Color;
-use recast::settings::{Follow, Paths};
-use recast::theme::Theme;
+use pastemill::settings::{Follow, Paths};
+use pastemill::theme::Theme;
 
 const PATIENCE: Duration = Duration::from_secs(5);
 

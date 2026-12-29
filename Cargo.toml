@@ -1,13 +1,11 @@
 [package]
-name = "recast"
+name = "pastemill"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.91"
 description = "Paste text, get it converted: a developer toolbox for the terminal and the tray"
 license = "MIT"
-repository = "https://github.com/koenhendriks/recast"
-# The name is taken on crates.io, by something else.
-publish = false
+repository = "https://github.com/koenhendriks/pastemill"
 
 [dependencies]
 base64 = "0.23"

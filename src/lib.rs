@@ -1,4 +1,4 @@
-//! Recast: paste text, get it converted.
+//! Pastemill: paste text, get it converted.
 
 pub mod app;
 pub mod clipboard;

@@ -22,7 +22,7 @@ use crate::tray::{Tray, TrayEvent};
 
 /// How long a window may take to open before it is given up on.
 const OPENING: Duration = Duration::from_secs(5);
-/// At login Recast can start ahead of the shell that hosts the tray.
+/// At login Pastemill can start ahead of the shell that hosts the tray.
 const TRAY_PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -63,10 +63,10 @@ pub fn receive<T: DeserializeOwned>(line: &str) -> Option<T> {
 pub fn socket_path() -> std::io::Result<PathBuf> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").filter(|folder| !folder.is_empty());
     let runtime = runtime.ok_or_else(|| std::io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    Ok(PathBuf::from(runtime).join("recast/instance.sock"))
+    Ok(PathBuf::from(runtime).join("pastemill/instance.sock"))
 }
 
-/// Hands a command to the Recast that is running; false when there is none.
+/// Hands a command to the Pastemill that is running; false when there is none.
 pub fn command(socket: &Path, message: &ToDaemon) -> bool {
     UnixStream::connect(socket).is_ok_and(|mut stream| send(&mut stream, message).is_ok())
 }
@@ -83,7 +83,7 @@ pub fn listen(socket: &Path, events: Sender<Event>) -> std::io::Result<()> {
     if let Some(folder) = socket.parent() {
         std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
     }
-    // One left by a Recast that crashed refuses connections; `command` has
+    // One left by a Pastemill that crashed refuses connections; `command` has
     // already found nobody listening, so it's safe to take over.
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket)?;
@@ -225,7 +225,7 @@ impl<D: Desktop> Daemon<D> {
         }
     }
 
-    /// With no window and no icon there is no way back to Recast.
+    /// With no window and no icon there is no way back to Pastemill.
     pub fn leave_without_tray(&mut self) {
         if !self.has_tray && self.window.is_none() && !self.is_opening() {
             self.done = true;
@@ -233,7 +233,7 @@ impl<D: Desktop> Daemon<D> {
     }
 }
 
-/// Runs until Recast is quit. `first` is what it was started to do.
+/// Runs until Pastemill is quit. `first` is what it was started to do.
 pub fn run(socket: &Path, desktop: impl Desktop, first: ToDaemon) -> std::io::Result<()> {
     let (sender, events): (Sender<Event>, Receiver<Event>) = channel();
     listen(socket, sender.clone())?;

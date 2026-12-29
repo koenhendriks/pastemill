@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Pastemill tray
+Name[da]=Pastemill i statusområdet
+Name[nl]=Pastemill-systeemvak
+Comment=Keep Pastemill one click away in the tray
+Comment[da]=Hav Pastemill et klik væk i statusområdet
+Comment[nl]=Houd Pastemill onder handbereik in het systeemvak
+Exec=pastemill tray
+Icon=pastemill
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

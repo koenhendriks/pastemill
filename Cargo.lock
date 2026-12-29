@@ -1201,6 +1201,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "pastemill"
+version = "0.2.0"
+dependencies = [
+ "base64 0.23.1",
+ "crossterm",
+ "fancy-regex 0.22.0",
+ "jiff",
+ "ksni",
+ "md-5",
+ "notify",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tempfile",
+ "tiny-skia",
+ "unicode-segmentation",
+ "unicode-width",
+ "uuid",
+]
+
+[[package]]
 name = "pastey"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1505,29 +1528,6 @@ dependencies = [
  "time",
  "unicode-segmentation",
  "unicode-width",
-]
-
-[[package]]
-name = "recast"
-version = "0.2.0"
-dependencies = [
- "base64 0.23.1",
- "crossterm",
- "fancy-regex 0.22.0",
- "jiff",
- "ksni",
- "md-5",
- "notify",
- "ratatui",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.11.3",
- "tempfile",
- "tiny-skia",
- "unicode-segmentation",
- "unicode-width",
- "uuid",
 ]
 
 [[package]]

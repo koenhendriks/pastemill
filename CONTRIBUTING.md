@@ -2,7 +2,7 @@
 
 ## Bugs
 
-Say what you pasted, what you expected, and what came out, with the output of `recast --version`. Leave real tokens, keys, and customer data out of it: issues are public.
+Say what you pasted, what you expected, and what came out, with the output of `pastemill --version`. Leave real tokens, keys, and customer data out of it: issues are public.
 
 If it is a security problem, report it privately through the repository's Security tab instead of an issue.
 

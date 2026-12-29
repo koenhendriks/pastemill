@@ -1,4 +1,4 @@
-//! What Recast follows on the desktop, live: Omarchy's theme and language.
+//! What Pastemill follows on the desktop, live: Omarchy's theme and language.
 
 use std::path::{Path, PathBuf};
 

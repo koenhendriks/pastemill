@@ -1,13 +1,13 @@
-//! Opens Recast's windows: a terminal of its own, tiled like any other window
+//! Opens Pastemill's windows: a terminal of its own, tiled like any other window
 //! or floating under the bar.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
-pub const WINDOW: &str = "recast";
-pub const PANEL: &str = "recast-panel";
+pub const WINDOW: &str = "pastemill";
+pub const PANEL: &str = "pastemill-panel";
 const PANEL_SIZE: (i32, i32) = (780, 560);
 /// Between the panel and the bar, and the sides of the screen.
 const GAP: i32 = 6;
@@ -86,15 +86,16 @@ pub fn place(pointer: Option<(i32, i32)>, monitor: &Monitor, (width, height): (i
     }
 }
 
-pub struct Hyprland;
+pub struct Hyprland {
+    program: PathBuf,
+}
 
 /// The terminal and its arguments. foot, whatever the default terminal is: it
-/// starts in a blink and hands on the keys Recast uses, such as Ctrl+Enter and
+/// starts in a blink and hands on the keys Pastemill uses, such as Ctrl+Enter and
 /// Ctrl+Tab, which others keep for themselves. The few it keeps are let go.
-fn terminal(panel: bool) -> Vec<String> {
-    let recast = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("recast"));
+fn terminal(program: &Path, panel: bool) -> Vec<String> {
     let size = if panel { format!("{}x{}", PANEL_SIZE.0, PANEL_SIZE.1) } else { "1080x720".into() };
-    let mut command: Vec<String> = ["foot", "--app-id", if panel { PANEL } else { WINDOW }, "--title", "Recast"]
+    let mut command: Vec<String> = ["foot", "--app-id", if panel { PANEL } else { WINDOW }, "--title", "Pastemill"]
         .map(String::from)
         .to_vec();
     command.extend(["--window-size-pixels".into(), size]);
@@ -102,7 +103,7 @@ fn terminal(panel: bool) -> Vec<String> {
         command.extend(["--override".into(), format!("key-bindings.{freed}=none")]);
     }
     command.extend(["--override".into(), "cursor.style=beam".into()]);
-    command.extend([recast.to_string_lossy().into_owned(), "ui".into()]);
+    command.extend([program.to_string_lossy().into_owned(), "ui".into()]);
     if panel {
         command.push("panel".into());
     }
@@ -119,7 +120,7 @@ fn spawn(command: &[String]) {
     match child {
         // Waited for, or it stays behind as a zombie once it's closed.
         Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
-        Err(error) => eprintln!("recast: couldn't start {}: {error}", command[0]),
+        Err(error) => eprintln!("pastemill: couldn't start {}: {error}", command[0]),
     }
 }
 
@@ -134,6 +135,14 @@ fn ask(what: &str) -> Option<Value> {
 
 fn shell_quote(word: &str) -> String {
     format!("'{}'", word.replace('\'', r"'\''"))
+}
+
+impl Default for Hyprland {
+    fn default() -> Self {
+        // Asked for once, at the start: after an update has replaced the file,
+        // the answer is a path that no longer exists.
+        Self { program: std::env::current_exe().unwrap_or_else(|_| PathBuf::from("pastemill")) }
+    }
 }
 
 impl Hyprland {
@@ -153,11 +162,11 @@ impl Hyprland {
 
 impl Desktop for Hyprland {
     fn open_window(&mut self) {
-        spawn(&terminal(false));
+        spawn(&terminal(&self.program, false));
     }
 
     fn open_panel(&mut self, at_pointer: bool) {
-        let command = terminal(true);
+        let command = terminal(&self.program, true);
         // Hyprland opens it itself, so it floats in place from its first frame
         // and no rule has to be left in the user's configuration.
         let opened = Self::panel_place(at_pointer).is_some_and(|(monitor, (x, y))| {

@@ -8,13 +8,13 @@ use std::time::Duration;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers as Mod, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use recast::app::{App, Exit, Focus, Overlay, Saved, Target};
-use recast::clipboard::Clipboard;
-use recast::convert::{Outcome, Tool};
-use recast::format::Lang;
-use recast::i18n::Language;
-use recast::terminal::worker;
-use recast::view;
+use pastemill::app::{App, Exit, Focus, Overlay, Saved, Target};
+use pastemill::clipboard::Clipboard;
+use pastemill::convert::{Outcome, Tool};
+use pastemill::format::Lang;
+use pastemill::i18n::Language;
+use pastemill::terminal::worker;
+use pastemill::view;
 
 #[derive(Clone, Default)]
 struct Fake(Rc<RefCell<String>>);

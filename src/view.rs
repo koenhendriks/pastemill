@@ -1,4 +1,4 @@
-//! Draws a Recast window.
+//! Draws a Pastemill window.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Margin, Position, Rect};

@@ -1,21 +1,21 @@
 use std::io::IsTerminal;
 use std::process::ExitCode;
 
-use recast::daemon::{self, ToDaemon};
-use recast::desktop::Hyprland;
-use recast::terminal;
+use pastemill::daemon::{self, ToDaemon};
+use pastemill::desktop::Hyprland;
+use pastemill::terminal;
 
 const USAGE: &str = "\
 Paste text, get it converted.
 
-Usage: recast [COMMAND]
+Usage: pastemill [COMMAND]
 
-  recast           Use it in this terminal, or without one, open a window
-  recast open      Open a window
-  recast popover   Open or close the panel under the bar
-  recast tray      Only show the tray icon
-  recast --help
-  recast --version";
+  pastemill           Use it in this terminal, or without one, open a window
+  pastemill open      Open a window
+  pastemill popover   Open or close the panel under the bar
+  pastemill tray      Only show the tray icon
+  pastemill --help
+  pastemill --version";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -34,7 +34,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         ["-V" | "--version"] => {
-            println!("recast {}", env!("CARGO_PKG_VERSION"));
+            println!("pastemill {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         _ => {
@@ -45,17 +45,17 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("recast: {error}");
+            eprintln!("pastemill: {error}");
             ExitCode::FAILURE
         }
     }
 }
 
-/// Hands the command to the Recast that is running, or becomes it.
+/// Hands the command to the Pastemill that is running, or becomes it.
 fn start(command: ToDaemon) -> std::io::Result<()> {
     let socket = daemon::socket_path()?;
     if daemon::command(&socket, &command) {
         return Ok(());
     }
-    daemon::run(&socket, Hyprland, command)
+    daemon::run(&socket, Hyprland::default(), command)
 }

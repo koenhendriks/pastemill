@@ -1,8 +1,8 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use recast::convert::{self, Outcome, Output, Request, Tool};
-use recast::format::{Lang, format};
-use recast::i18n::{Language, Msg};
+use pastemill::convert::{self, Outcome, Output, Request, Tool};
+use pastemill::format::{Lang, format};
+use pastemill::i18n::{Language, Msg};
 
 fn say(msg: &Msg) -> String {
     Language::new("en").msg(msg)

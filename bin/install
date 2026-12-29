@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds Recast and installs it for this user, or under the prefix given.
+# Builds Pastemill and installs it for this user, or under the prefix given.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 prefix=${1:-$HOME/.local}
 
 cargo build --release --locked
-install -Dm755 target/release/recast "$prefix/bin/recast"
-install -Dm644 share/recast.desktop -t "$prefix/share/applications"
-install -Dm644 share/recast.svg -t "$prefix/share/icons/hicolor/scalable/apps"
-install -Dm644 LICENSE -t "$prefix/share/licenses/recast"
+install -Dm755 target/release/pastemill "$prefix/bin/pastemill"
+install -Dm644 share/pastemill.desktop -t "$prefix/share/applications"
+install -Dm644 share/pastemill.svg -t "$prefix/share/icons/hicolor/scalable/apps"
+install -Dm644 LICENSE -t "$prefix/share/licenses/pastemill"
