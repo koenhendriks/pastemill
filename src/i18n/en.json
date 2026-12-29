@@ -27,6 +27,7 @@
   "Not valid %1": "Not valid %1",
   "Not valid %1 at line %2": "Not valid %1 at line %2",
   "Not valid %1 at line %2, column %3": "Not valid %1 at line %2, column %3",
+  "Not valid %1: %2": "Not valid %1: %2",
   "Not valid Base64": "Not valid Base64",
   "Only plain JSON can be minified": "Only plain JSON can be minified",
   "Paste JSON, YAML, TOML, XML, HTML, CSS, SQL, or code": "Paste JSON, YAML, TOML, XML, HTML, CSS, SQL, or code",

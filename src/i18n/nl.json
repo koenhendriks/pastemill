@@ -27,6 +27,7 @@
   "Not valid %1": "Geen geldige %1",
   "Not valid %1 at line %2": "Geen geldige %1 op regel %2",
   "Not valid %1 at line %2, column %3": "Geen geldige %1 op regel %2, kolom %3",
+  "Not valid %1: %2": "Geen geldige %1: %2",
   "Not valid Base64": "Geen geldige Base64",
   "Only plain JSON can be minified": "Alleen gewone JSON kan worden verkleind",
   "Paste JSON, YAML, TOML, XML, HTML, CSS, SQL, or code": "Plak JSON, YAML, TOML, XML, HTML, CSS, SQL of code",

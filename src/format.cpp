@@ -43,6 +43,8 @@ Formatter formatter(const QString &language) {
         return {"XML", "libxml2", "xmllint", {"--nonet", "--encode", "UTF-8", "--format", "-"}};
     if (language == "sql")
         return {"SQL", "python-sqlparse", "sqlformat", {"--reindent", "--encoding", "utf-8", "-"}};
+    if (language == "php")
+        return {"PHP", "mago", "mago", {"--colors", "never", "format", "--no-extensions", "--stdin-input"}};
     if (language == "shell")
         return {"Shell", "shfmt", "shfmt", {"-i", "2"}};
     return {};
@@ -60,8 +62,9 @@ QStringList Convert::guessLanguages(const QString &input) {
         text = text.mid(1).trimmed();
 
     if (text.startsWith('<')) {
-        if (matches(text, "^<\\?(php\\b|=)"))
-            return {};
+        // A template may open with HTML and turn to PHP further down.
+        if (matches(text, "<\\?(php\\b|=)"))
+            return {"php"};
         if (matches(text, "^(<!--.*?-->\\s*)?<(!doctype html|html|head|body|div|span|p|a|ul|ol|table|form|section|main|nav|script|style|h[1-6])\\b"))
             return {"html", "xml"};
         return {"xml", "html"};
@@ -70,6 +73,8 @@ QStringList Convert::guessLanguages(const QString &input) {
         return {"shell"};
     if (matches(text, "^#!.*\\b(node|deno|bun)\\b"))
         return {"js"};
+    if (matches(text, "^#!.*\\bphp"))
+        return {"php"};
     if (text.startsWith('{'))
         return {"json", "json5", "graphql"};
 
@@ -77,6 +82,14 @@ QStringList Convert::guessLanguages(const QString &input) {
     QString code = text;
     static const QRegularExpression comments("^(\\s*#[^\\n]*(\\n|$))+\\s*");
     code.remove(comments);
+
+    // PHP pasted without its opening tag, past any comments above it.
+    static const QRegularExpression blocks("^(\\s*(//[^\\n]*(\\n|$)|/\\*.*?\\*/))+\\s*", QRegularExpression::DotMatchesEverythingOption);
+    if (matches(QString(code).remove(blocks),
+                "^(\\$\\w+\\s*(=|->|\\[)|namespace\\s+[\\w\\\\]+\\s*;|use\\s+(function\\s+)?\\w+\\\\|declare\\s*\\(\\s*strict_types|"
+                "((final|abstract|readonly)\\s+)+class\\s|(public|protected|private)\\s+(static\\s+)?function\\s|"
+                "(class|interface|trait|enum|function)\\s[^;]*\\$\\w)"))
+        return {"php", "js"};
 
     const bool table = matches(code, "^\\[{1,2}[\\w.\"' -]+\\]{1,2}[ \\t]*(#[^\\n]*)?\\n");
     if (table)
@@ -93,7 +106,7 @@ QStringList Convert::guessLanguages(const QString &input) {
         return {"graphql"};
     if (matches(code, "^((import|export|const|let|var|function|class|async|interface|type|enum|declare|return|await|new)\\s|"
                       "\\(|['\"]use strict)"))
-        return {"js", "graphql", "shell"};
+        return {"js", "graphql", "php", "shell"};
     if (matches(code, "^[\\w.\"'-]+\\s*=\\s*\\S"))
         return {"toml", "shell", "js"};
     if (matches(text, "^(@(media|import|charset|font-face|keyframes|layer|supports|use|include|mixin|tailwind|container|property|theme)\\b|"
@@ -144,6 +157,11 @@ Convert::Result Convert::formatAs(const QString &input, const QString &language)
         }
     }
 
+    // Without an opening tag it is all plain text to PHP, and comes back as is.
+    const bool untagged = language == "php" && !text.contains("<?");
+    if (untagged)
+        text.prepend("<?php\n");
+
     QProcess process;
     // Away from any project, whose settings would otherwise change the result.
     process.setWorkingDirectory("/");
@@ -161,7 +179,11 @@ Convert::Result Convert::formatAs(const QString &input, const QString &language)
 
     if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
         const QString message = QString::fromUtf8(process.readAllStandardError());
-        // Each of them names the place its own way: (3:7), -:3:7, or -:3:
+        // Mago gives a reason but no place.
+        static const QRegularExpression reason("Failed to parse [^:]*: ([^\\n]+)");
+        if (const auto match = reason.match(message); language == "php" && match.hasMatch())
+            return failure(tr("Not valid %1: %2").arg(tool.name, match.captured(1).trimmed()));
+        // Each of the others names the place its own way: (3:7), -:3:7, or -:3:
         static const QRegularExpression place("[(:]([0-9]+):([0-9]+)?");
         const auto match = place.match(message);
         if (!match.hasMatch())
@@ -177,6 +199,10 @@ Convert::Result Convert::formatAs(const QString &input, const QString &language)
         result.text.remove(0, result.text.indexOf('\n') + 1);
         if (!declaration.isEmpty())
             result.text.prepend(declaration + '\n');
+    }
+    if (untagged) {
+        static const QRegularExpression tag("^<\\?php\\s*");
+        result.text.remove(tag);
     }
     while (result.text.endsWith('\n'))
         result.text.chop(1);

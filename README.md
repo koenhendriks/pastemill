@@ -4,7 +4,7 @@ Paste text, get it converted. A small developer toolbox for [Omarchy](https://om
 
 ![Recast tidying a YAML file](docs/screenshot.png)
 
-- **Format** JSON, JSON5, YAML, TOML, XML, HTML, CSS, SQL, shell, JavaScript and TypeScript, GraphQL, and Markdown. It works out the language by itself, or you pick it with Ctrl+E. JSON can be minified too.
+- **Format** JSON, JSON5, YAML, TOML, XML, HTML, CSS, SQL, shell, JavaScript and TypeScript, PHP, GraphQL, and Markdown. It works out the language by itself, or you pick it with Ctrl+E. JSON can be minified too.
 - **Base64** and **URL** encoding and decoding, including the URL-safe Base64 alphabet.
 - **JWT** headers, payloads, and expiry. Signatures are not checked.
 - **Time**: Unix seconds to nanoseconds, ISO 8601, and RFC 2822, in UTC and local time.
@@ -38,7 +38,9 @@ bin/test
 cmake --install build --prefix ~/.local
 ```
 
-JSON is formatted by Recast itself, keeping key order and numbers exactly as written. The other languages go through `prettier`, `taplo`, `shfmt`, `sqlformat`, and `xmllint`; without one of them, Recast names the package to install.
+Mago, for PHP, isn't in Arch's repositories: install it with `mise use -g mago` or from the AUR before running the tests.
+
+JSON is formatted by Recast itself, keeping key order and numbers exactly as written. The other languages go through `prettier`, `taplo`, `shfmt`, `sqlformat`, `xmllint`, and [`mago`](https://github.com/carthage-software/mago); without one of them, Recast names the package to install.
 
 ## License
 

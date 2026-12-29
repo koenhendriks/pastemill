@@ -40,6 +40,7 @@ ApplicationWindow {
         { id: "json", name: "JSON" }, { id: "yaml", name: "YAML" }, { id: "toml", name: "TOML" },
         { id: "xml", name: "XML" }, { id: "html", name: "HTML" }, { id: "css", name: "CSS" },
         { id: "sql", name: "SQL" }, { id: "shell", name: "Shell" }, { id: "js", name: "JavaScript" },
+        { id: "php", name: "PHP" },
         { id: "graphql", name: "GraphQL" }, { id: "markdown", name: "Markdown" }
     ]
     readonly property int toolIndex: tools.findIndex(tool => tool.id === backend.tool)

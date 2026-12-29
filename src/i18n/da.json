@@ -27,6 +27,7 @@
   "Not valid %1": "Ikke gyldig %1",
   "Not valid %1 at line %2": "Ikke gyldig %1 på linje %2",
   "Not valid %1 at line %2, column %3": "Ikke gyldig %1 på linje %2, kolonne %3",
+  "Not valid %1: %2": "Ikke gyldig %1: %2",
   "Not valid Base64": "Ikke gyldig Base64",
   "Only plain JSON can be minified": "Kun almindelig JSON kan minimeres",
   "Paste JSON, YAML, TOML, XML, HTML, CSS, SQL, or code": "Indsæt JSON, YAML, TOML, XML, HTML, CSS, SQL eller kode",

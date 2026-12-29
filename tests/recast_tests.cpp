@@ -222,6 +222,13 @@ private slots:
         QTest::newRow("env") << "FOO=bar\nBAZ=qux" << "Shell" << "FOO=bar\nBAZ=qux";
         QTest::newRow("export") << "export FOO=bar" << "Shell" << "export FOO=bar";
         QTest::newRow("typescript") << "const a:number=1" << "JavaScript" << "const a: number = 1;";
+        QTest::newRow("php") << "<?php\n// why\nfunction b(int $x):?int{return $x;}" << "PHP"
+                             << "<?php\n\n// why\nfunction b(int $x): ?int\n{\n    return $x;\n}";
+        QTest::newRow("php untagged") << "$a=[1,2];$b=foo($a);" << "PHP" << "$a = [1, 2];\n$b = foo($a);";
+        QTest::newRow("php class") << "/** Why. */\nfinal class A{public int $x=1;}" << "PHP"
+                                   << "/** Why. */\nfinal class A\n{\n    public int $x = 1;\n}";
+        QTest::newRow("php template") << "<p><?=$a+1?></p>" << "PHP" << "<p><?= $a + 1 ?></p>";
+        QTest::newRow("js class") << "class A{b(){return 1}}" << "JavaScript" << "class A {\n  b() {\n    return 1;\n  }\n}";
         QTest::newRow("graphql") << "query Q{user{name}}" << "GraphQL" << "query Q {\n  user {\n    name\n  }\n}";
         QTest::newRow("task list") << "- [ ] a\n- [x]  b" << "Markdown" << "- [ ] a\n- [x] b";
         QTest::newRow("markdown") << "# Title\n\n* a\n* b" << "Markdown" << "# Title\n\n- a\n- b";
@@ -242,7 +249,7 @@ private slots:
         QCOMPARE(Convert::format("<a><b></a>", "xml", false).error, QString("Not valid XML at line 1"));
         QCOMPARE(Convert::format("<a><b></a>", "yaml", false).note, QString("Read as YAML"));
         QVERIFY(Convert::format("hello there", "auto", false).error.startsWith("Can't tell"));
-        QVERIFY(Convert::format("<?php echo 1;", "auto", false).error.startsWith("Can't tell"));
+        QCOMPARE(Convert::format("<?php $a=;", "auto", false).error, QString("Not valid PHP: Unexpected token `Semicolon`"));
         QCOMPARE(Convert::format("a: 1", "auto", true).error, QString("Only plain JSON can be minified"));
     }
 
