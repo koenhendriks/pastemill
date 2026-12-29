@@ -23,7 +23,7 @@ Alt works in place of Ctrl in every shortcut, for terminals that keep some for t
 
 Pastemill puts an icon in the tray. Click it for a panel that hangs from the bar over your other windows, and click it again, or press Escape, to close it. The panel stays up while you copy something from another window. Launching Pastemill gives an ordinary window instead, and takes along what was in the panel. Closing either one clears what you pasted and leaves the icon.
 
-`pastemill popover` opens and closes the panel too, for a key binding. `pastemill tray` starts with only the icon. To have it there from login:
+`pastemill popover` opens and closes the panel too, for a key binding. `pastemill tray` starts with only the icon. The AUR package does that at login; to stop it, copy `/etc/xdg/autostart/pastemill-tray.desktop` to `~/.config/autostart` and add the line `Hidden=true`. When you built it yourself, this has it there from login:
 
 ```bash
 mkdir -p ~/.config/autostart
@@ -52,7 +52,15 @@ sed "s|^Exec=pastemill|Exec=$(command -v pastemill)|" share/pastemill-tray.deskt
 
 Pastemill is for Linux with Wayland. The panel hangs from the bar on Hyprland; anywhere else it opens as an ordinary window. It follows Omarchy's theme and language, and has a dark theme and English without it.
 
-It needs Rust 1.91 or newer to build. On Arch:
+On Arch and Omarchy, install [`pastemill`](https://aur.archlinux.org/packages/pastemill) from the AUR:
+
+```bash
+yay -S pastemill
+```
+
+The formatters are optional: `prettier`, `taplo-cli`, `shfmt`, `python-sqlparse`, `libxml2`, and `mago`. Pastemill says which one to install when it needs it.
+
+To build it yourself, with Rust 1.91 or newer:
 
 ```bash
 git clone https://github.com/koenhendriks/pastemill
