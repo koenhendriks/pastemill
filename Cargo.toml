@@ -1,0 +1,31 @@
+[package]
+name = "recast"
+version = "0.2.0"
+edition = "2024"
+description = "Paste text, get it converted"
+license = "MIT"
+
+[dependencies]
+base64 = "0.23"
+chrono = "0.4"
+crossterm = "0.29"
+fancy-regex = "0.22"
+ksni = { version = "0.4", features = ["blocking"] }
+md-5 = "0.11"
+notify = "9"
+ratatui = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = "0.11"
+sha2 = "0.11"
+tiny-skia = "0.12"
+unicode-segmentation = "1"
+unicode-width = "0.2"
+uuid = { version = "1", features = ["v4", "v7"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true
