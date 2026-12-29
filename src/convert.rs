@@ -139,7 +139,7 @@ fn from_base64(input: &str) -> Option<Vec<u8>> {
         .collect();
     let bare = text.trim_end_matches('=');
     let padding = text.len() - bare.len();
-    if padding > 2 || (padding > 0 && text.len() % 4 != 0) {
+    if padding > 2 || (padding > 0 && !text.len().is_multiple_of(4)) {
         return None;
     }
     GeneralPurpose::new(
