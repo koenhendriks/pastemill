@@ -36,12 +36,13 @@ ApplicationWindow {
         { id: "uuid", name: "UUID", modes: [qsTr("Random"), qsTr("Time-ordered")], hint: "" }
     ]
     readonly property var languages: [
-        { id: "auto", name: qsTr("Detect language") },
-        { id: "json", name: "JSON" }, { id: "yaml", name: "YAML" }, { id: "toml", name: "TOML" },
-        { id: "xml", name: "XML" }, { id: "html", name: "HTML" }, { id: "css", name: "CSS" },
-        { id: "sql", name: "SQL" }, { id: "shell", name: "Shell" }, { id: "js", name: "JavaScript" },
-        { id: "php", name: "PHP" },
-        { id: "graphql", name: "GraphQL" }, { id: "markdown", name: "Markdown" }
+        { id: "auto", name: qsTr("Detect language"), also: "auto" },
+        { id: "json", name: "JSON", also: "json5 jsonc" }, { id: "yaml", name: "YAML", also: "yml" },
+        { id: "toml", name: "TOML", also: "" }, { id: "xml", name: "XML", also: "svg rss" },
+        { id: "html", name: "HTML", also: "htm" }, { id: "css", name: "CSS", also: "" },
+        { id: "sql", name: "SQL", also: "mysql postgres sqlite" }, { id: "shell", name: "Shell", also: "sh bash env" },
+        { id: "js", name: "JavaScript", also: "js jsx ts tsx typescript" }, { id: "php", name: "PHP", also: "" },
+        { id: "graphql", name: "GraphQL", also: "gql" }, { id: "markdown", name: "Markdown", also: "md" }
     ]
     readonly property int toolIndex: tools.findIndex(tool => tool.id === backend.tool)
     readonly property var tool: tools[toolIndex]
@@ -51,6 +52,13 @@ ApplicationWindow {
     function pick(index) {
         backend.tool = tools[(index + tools.length) % tools.length].id
         input.forceActiveFocus()
+    }
+    // What starts with the search goes before what only contains it.
+    function findLanguages(search) {
+        const wanted = search.trim().toLowerCase()
+        const names = each => [each.name.toLowerCase(), ...each.also.split(" ")]
+        const starts = languages.filter(each => names(each).some(name => name.startsWith(wanted)))
+        return starts.concat(languages.filter(each => !starts.includes(each) && names(each).some(name => name.includes(wanted))))
     }
     function switchMode() {
         if (tool.modes.length > 0)
@@ -85,7 +93,7 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+E"
         enabled: backend.tool === "format"
-        onActivated: { language.forceActiveFocus(); language.popup.open() }
+        onActivated: picker.opened ? picker.close() : picker.open()
     }
     Shortcut { sequence: "Ctrl+Return"; onActivated: backend.copy(Math.max(0, rows.currentIndex)) }
     Shortcut { sequence: "Ctrl+Up"; onActivated: rows.pick(rows.currentIndex - 1) }
@@ -95,8 +103,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+L"; enabled: !win.generates; onActivated: win.replaceInput("") }
     Shortcut { sequence: "F1"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-    Shortcut { sequence: "Ctrl+W"; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: shell.quit() }
+    Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
 
     Connections {
         target: translator
@@ -105,10 +113,25 @@ ApplicationWindow {
     Connections {
         target: backend
         function onCopied() { copiedFor.restart() }
-        function onToolChanged() { rows.pick(0); copiedFor.stop() }
+        function onToolChanged() { picker.close(); rows.pick(0); copiedFor.stop() }
         function onResultChanged() { copiedFor.stop() }
     }
-    Component.onCompleted: input.forceActiveFocus()
+    onClosing: close => {
+        close.accepted = false
+        shell.hideWindow()
+    }
+    // Hidden in the tray, the app outlives its window, but what was pasted
+    // doesn't: it can be a token or a password. Setting `text` also drops the
+    // undo history.
+    onVisibleChanged: {
+        if (visible) {
+            input.forceActiveFocus()
+        } else {
+            help.close()
+            picker.close()
+            input.text = ""
+        }
+    }
     Timer { id: copiedFor; interval: 1800 }
 
     component Plain: Button {
@@ -225,24 +248,130 @@ ApplicationWindow {
                         font.bold: true
                     }
                     Item { Layout.fillWidth: true }
-                    ComboBox {
+                    Plain {
                         id: language
                         objectName: "language"
                         visible: backend.tool === "format"
                         Layout.preferredWidth: Math.round(210 * textSize.scale)
-                        Layout.preferredHeight: 36
-                        Material.roundedScale: theme.radius
-                        focusPolicy: Qt.NoFocus
-                        model: win.languages
-                        textRole: "name"
-                        valueRole: "id"
-                        currentIndex: win.languages.findIndex(each => each.id === backend.language)
-                        onActivated: index => backend.language = win.languages[index].id
-                        popup.onClosed: input.forceActiveFocus()
-                        background: Rectangle {
-                            radius: theme.radius
-                            color: language.hovered ? win.line : "transparent"
-                            border.color: win.line
+                        text: win.languages.find(each => each.id === backend.language).name + "  ▾"
+                        onClicked: picker.opened ? picker.close() : picker.open()
+
+                        Popup {
+                            id: picker
+                            objectName: "picker"
+                            y: language.height + 4
+                            width: language.width
+                            height: Math.min(implicitHeight, win.height - 80)
+                            padding: 6
+                            focus: true
+                            // A press on the button is the button's to handle,
+                            // or it would close the list and open it again.
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                            background: Rectangle {
+                                color: theme.background
+                                border.color: win.line
+                                radius: theme.radius
+                            }
+
+                            function choose() {
+                                const picked = found.model[found.currentIndex]
+                                if (!picked)
+                                    return
+                                backend.language = picked.id
+                                close()
+                            }
+                            onAboutToShow: {
+                                search.text = ""
+                                found.currentIndex = win.languages.findIndex(each => each.id === backend.language)
+                            }
+                            onOpened: search.forceActiveFocus()
+                            onClosed: input.forceActiveFocus()
+
+                            contentItem: ColumnLayout {
+                                spacing: 6
+                                LayoutMirroring.enabled: win.rightToLeft
+                                LayoutMirroring.childrenInherit: true
+
+                                TextField {
+                                    id: search
+                                    objectName: "search"
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: Math.round(36 * textSize.scale)
+                                    focus: true
+                                    leftPadding: 10
+                                    rightPadding: 10
+                                    topPadding: 0
+                                    bottomPadding: 0
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    font.pixelSize: win.textPixels
+                                    background: Rectangle {
+                                        color: theme.colors.lighter_background || theme.background
+                                        border.color: search.activeFocus ? theme.accent : win.line
+                                        radius: Math.min(4, theme.radius)
+                                    }
+                                    onAccepted: picker.choose()
+                                    Keys.onDownPressed: found.incrementCurrentIndex()
+                                    Keys.onUpPressed: found.decrementCurrentIndex()
+
+                                    // Material would float its own placeholder over the border.
+                                    Label {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        verticalAlignment: Text.AlignVCenter
+                                        horizontalAlignment: Text.AlignLeft
+                                        visible: search.length === 0 && search.preeditText === ""
+                                        text: qsTr("Search")
+                                        color: win.quiet
+                                    }
+                                }
+                                ListView {
+                                    id: found
+                                    objectName: "found"
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    implicitHeight: contentHeight
+                                    visible: count > 0
+                                    clip: true
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    model: win.findLanguages(search.text)
+                                    onModelChanged: currentIndex = 0
+                                    delegate: Rectangle {
+                                        id: option
+                                        required property int index
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        height: Math.round(34 * textSize.scale)
+                                        radius: Math.min(4, theme.radius)
+                                        color: ListView.isCurrentItem ? win.line : "transparent"
+
+                                        Label {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 10
+                                            verticalAlignment: Text.AlignVCenter
+                                            horizontalAlignment: Text.AlignLeft
+                                            text: option.modelData.name
+                                            color: option.modelData.id === backend.language ? theme.accent : theme.foreground
+                                            elide: Text.ElideRight
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            onPositionChanged: found.currentIndex = option.index
+                                            onClicked: { found.currentIndex = option.index; picker.choose() }
+                                        }
+                                    }
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.margins: 10
+                                    visible: found.count === 0
+                                    text: qsTr("No language matches")
+                                    wrapMode: Text.Wrap
+                                    color: win.quiet
+                                }
+                            }
                         }
                     }
                     Plain {
@@ -428,6 +557,7 @@ ApplicationWindow {
                     { keys: "Ctrl+G", action: qsTr("Make new UUIDs") },
                     { keys: "Ctrl+L", action: qsTr("Clear the input") },
                     { keys: "F1", action: qsTr("Show or hide the shortcuts") },
+                    { keys: "Ctrl+W", action: qsTr("Close the window") },
                     { keys: "Ctrl+Q", action: qsTr("Quit") }
                 ]
                 delegate: RowLayout {

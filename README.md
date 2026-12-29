@@ -13,6 +13,15 @@ Paste text, get it converted. A small developer toolbox for [Omarchy](https://om
 
 Everything happens on your machine, and nothing you paste is saved. The clipboard only gets what you copy.
 
+## In the tray
+
+Recast puts an icon in the tray. Closing the window keeps the icon, and clears what you pasted; click it to open the window again. `recast tray` starts with only the icon. To have it there from login:
+
+```bash
+mkdir -p ~/.config/autostart
+sed "s|^Exec=recast|Exec=$(command -v recast)|" share/recast-tray.desktop > ~/.config/autostart/recast-tray.desktop
+```
+
 ## Shortcuts
 
 | Key | Action |
@@ -20,14 +29,15 @@ Everything happens on your machine, and nothing you paste is saved. The clipboar
 | Ctrl+1 … 7 | Pick a tool |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next or previous tool |
 | Ctrl+M | Switch between the tool's modes |
-| Ctrl+E | Pick the language to format |
+| Ctrl+E | Pick the language to format; type to search, also by short names such as `yml`, `ts`, or `bash` |
 | Ctrl+Enter | Copy the result |
 | Ctrl+Up / Ctrl+Down | Pick which row to copy |
 | Ctrl+I | Use the result as input |
 | Ctrl+G | Make new UUIDs |
 | Ctrl+L | Clear the input |
 | F1 or Ctrl+? | Show the shortcuts |
-| Ctrl+Q or Ctrl+W | Quit |
+| Ctrl+W | Close the window, to the tray |
+| Ctrl+Q | Quit, tray icon included |
 
 ## Build
 

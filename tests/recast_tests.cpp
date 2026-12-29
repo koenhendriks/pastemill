@@ -17,9 +17,12 @@
 
 #include "backend.h"
 #include "convert.h"
+#include "instance.h"
 #include "textsize.h"
 #include "theme.h"
 #include "translator.h"
+#include "trayicon.h"
+#include "windowcontroller.h"
 
 namespace {
 
@@ -357,6 +360,29 @@ private slots:
         QTRY_COMPARE(backend.output().size(), 400000);
     }
 
+    void aSecondRecastAsksTheFirst() {
+        QTemporaryDir dir;
+        const QString socket = dir.filePath("recast/instance.sock");
+        Instance first(socket), second(socket);
+        QVERIFY(!second.send("open"));
+        QVERIFY(first.listen());
+        QSignalSpy commands(&first, &Instance::command);
+        QVERIFY(second.send("open"));
+        QTRY_COMPARE(commands.count(), 1);
+        QCOMPARE(commands[0][0].toString(), QString("open"));
+    }
+
+    void trayIconTakesTheAccent() {
+        QTemporaryDir dir;
+        const TrayIcons icons(dir.filePath("icons"));
+        const QUrl url = icons.source(QColor("#112233"));
+        const QImage image(url.toLocalFile());
+        QCOMPARE(image.size(), QSize(64, 64));
+        QCOMPARE(image.pixelColor(30, 32), QColor("#112233"));
+        QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+        QVERIFY(icons.source(QColor("#445566")) != url);
+    }
+
     void textSizeFollowsTheShell() {
         QTemporaryDir dir;
         QVERIFY(QDir(dir.path()).mkpath("theme"));
@@ -575,7 +601,10 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("textSize", &textSize);
         engine.rootContext()->setContextProperty("backend", &backend);
-        engine.load(QUrl("qrc:/Main.qml"));
+        WindowController shell(&engine);
+        shell.setTrayAvailable(true);
+        engine.rootContext()->setContextProperty("shell", &shell);
+        shell.showWindow();
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
@@ -602,12 +631,38 @@ private slots:
 
         // The language picker takes the keyboard, and gives it back.
         QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
-        auto *popup = item(window->contentItem(), "language")->property("popup").value<QObject *>();
-        QTRY_VERIFY(popup->property("opened").toBool());
+        auto *picker = window->findChild<QObject *>("picker");
+        auto *found = window->findChild<QQuickItem *>("found");
+        QTRY_VERIFY(picker->property("opened").toBool());
+        QCOMPARE(found->property("count").toInt(), 13);
+        type("yml");
+        QCOMPARE(found->property("count").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(backend.language(), QString("yaml"));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QCOMPARE(backend.input(), QString("a:   1"));
+
+        // Nothing found picks nothing, and Escape leaves the choice alone.
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(picker->property("opened").toBool());
+        type("zz");
+        QCOMPARE(found->property("count").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        QCOMPARE(backend.language(), QString("yaml"));
+
+        // What starts with an "s" comes ahead of JSON, which only has one.
+        // XML is first, for "svg", then SQL for itself, then Shell.
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(picker->property("opened").toBool());
+        type("s");
+        QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
-        QTRY_COMPARE(backend.language(), QString("json"));
-        QTRY_VERIFY(input->hasActiveFocus());
+        QCOMPARE(backend.language(), QString("shell"));
+        QTRY_VERIFY(!picker->property("visible").toBool());
         backend.setLanguage("auto");
 
         // The same input in another tool, its result fed back in, and undone.
@@ -653,6 +708,19 @@ private slots:
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        // Closing it hides it to the tray without what was pasted, which
+        // Ctrl+Z doesn't bring back either.
+        type("secret");
+        QVERIFY(backend.input().contains("secret"));
+        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
+        QTRY_VERIFY(!window->isVisible());
+        QCOMPARE(backend.input(), QString());
+        shell.showWindow();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        QTRY_VERIFY(input->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(backend.input(), QString());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

@@ -12,9 +12,12 @@
 #include <QVariant>
 
 #include "backend.h"
+#include "instance.h"
 #include "textsize.h"
 #include "theme.h"
 #include "translator.h"
+#include "trayicon.h"
+#include "windowcontroller.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -27,6 +30,18 @@ int main(int argc, char *argv[]) {
     app.setDesktopFileName("recast");
     app.setWindowIcon(QIcon::fromTheme("recast", QIcon(":/recast.svg")));
 
+    const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
+    const bool trayOnly = app.arguments().value(1) == "tray";
+    Instance instance;
+    if (!looking) {
+        if (instance.send(trayOnly ? "tray" : "open"))
+            return 0;
+        if (!instance.listen())
+            qWarning("recast: couldn't listen at %s, so a second Recast may start", qPrintable(Instance::defaultSocketPath()));
+        // The tray icon keeps Recast running with no window open.
+        app.setQuitOnLastWindowClosed(false);
+    }
+
     QQuickStyle::setStyle("Material");
 
     // Installed before anything is translated, and every qsTr() binding is
@@ -37,6 +52,8 @@ int main(int argc, char *argv[]) {
     Theme theme;
     TextSize textSize;
     Backend backend;
+    TrayIcons trayIcons;
+    WindowController shell;
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
@@ -44,9 +61,33 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("textSize", &textSize);
     engine.rootContext()->setContextProperty("backend", &backend);
-    engine.load(QUrl("qrc:/Main.qml"));
-    if (engine.rootObjects().isEmpty())
-        return 1;
+    engine.rootContext()->setContextProperty("trayIcons", &trayIcons);
+    engine.rootContext()->setContextProperty("shell", &shell);
+    shell.setEngine(&engine);
+    if (!trayOnly) {
+        shell.showWindow();
+        if (engine.rootObjects().isEmpty())
+            return 1;
+    }
+
+    if (!looking) {
+        QObject::connect(&instance, &Instance::command, &shell, [&shell](const QString &command) {
+            if (command == "open")
+                shell.showWindow();
+        });
+        // The tray goes before the engine does; its bindings read the context.
+        QObject::connect(&app, &QGuiApplication::aboutToQuit, &shell, &WindowController::destroyTray);
+        shell.watchTray();
+        // At login this can start ahead of the shell that hosts the tray; give
+        // it time, but don't linger unseen on a desktop without one.
+        if (trayOnly)
+            QTimer::singleShot(60000, &shell, [&shell] {
+                if (shell.trayAvailable() || shell.windowVisible())
+                    return;
+                qWarning("recast: there's no system tray to show Recast in");
+                shell.quit();
+            });
+    }
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,
