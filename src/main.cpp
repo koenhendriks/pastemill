@@ -31,10 +31,13 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon::fromTheme("recast", QIcon(":/recast.svg")));
 
     const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
-    const bool trayOnly = app.arguments().value(1) == "tray";
+    // "tray" shows only the icon, "popover" the panel under the bar, and
+    // anything else the window.
+    const QString command = app.arguments().value(1);
+    const bool trayOnly = command == "tray";
     Instance instance;
     if (!looking) {
-        if (instance.send(trayOnly ? "tray" : "open"))
+        if (instance.send(trayOnly || command == "popover" ? command : "open"))
             return 0;
         if (!instance.listen())
             qWarning("recast: couldn't listen at %s, so a second Recast may start", qPrintable(Instance::defaultSocketPath()));
@@ -65,7 +68,10 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("shell", &shell);
     shell.setEngine(&engine);
     if (!trayOnly) {
-        shell.showWindow();
+        if (command == "popover")
+            shell.openPopover(false);
+        else
+            shell.showWindow();
         if (engine.rootObjects().isEmpty())
             return 1;
     }
@@ -74,6 +80,8 @@ int main(int argc, char *argv[]) {
         QObject::connect(&instance, &Instance::command, &shell, [&shell](const QString &command) {
             if (command == "open")
                 shell.showWindow();
+            else if (command == "popover")
+                shell.togglePopover(false);
         });
         // The tray goes before the engine does; its bindings read the context.
         QObject::connect(&app, &QGuiApplication::aboutToQuit, &shell, &WindowController::destroyTray);

@@ -5,13 +5,24 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 1080
-    height: 720
+    // The panel under the tray, rather than an ordinary window. It has no
+    // compositor border, so it draws its own.
+    property bool popover: false
+    readonly property string inputText: backend.input
+    width: popover ? 780 : 1080
+    height: popover ? 560 : 720
     minimumWidth: 720
     minimumHeight: 480
-    visible: true
+    // Shown by the WindowController, once it knows where.
+    visible: false
     title: "Recast"
-    color: theme.background
+    color: popover ? "transparent" : theme.background
+    background: Rectangle {
+        color: theme.background
+        border.width: win.popover ? 1 : 0
+        border.color: theme.accent
+        radius: win.popover ? theme.radius : 0
+    }
     font.pixelSize: textPixels
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -51,7 +62,15 @@ ApplicationWindow {
 
     function pick(index) {
         backend.tool = tools[(index + tools.length) % tools.length].id
-        input.forceActiveFocus()
+        focusTool()
+    }
+    function focusTool() {
+        if (generates) {
+            amount.forceActiveFocus()
+            amount.selectAll()
+        } else {
+            input.forceActiveFocus()
+        }
     }
     // What starts with the search goes before what only contains it.
     function findLanguages(search) {
@@ -96,6 +115,7 @@ ApplicationWindow {
         onActivated: picker.opened ? picker.close() : picker.open()
     }
     Shortcut { sequence: "Ctrl+Return"; onActivated: backend.copy(Math.max(0, rows.currentIndex)) }
+    Shortcut { sequence: "Ctrl+Shift+Return"; enabled: win.generates; onActivated: backend.copyAll() }
     Shortcut { sequence: "Ctrl+Up"; onActivated: rows.pick(rows.currentIndex - 1) }
     Shortcut { sequence: "Ctrl+Down"; onActivated: rows.pick(rows.currentIndex + 1) }
     Shortcut { sequence: "Ctrl+I"; enabled: !win.generates; onActivated: win.useResult() }
@@ -104,6 +124,8 @@ ApplicationWindow {
     Shortcut { sequence: "F1"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: shell.quit() }
+    // Only when no list is open over it, which Escape closes first.
+    Shortcut { sequence: "Escape"; enabled: win.popover && !help.visible && !picker.visible; onActivated: win.close() }
     Shortcut { sequence: "Ctrl+W"; onActivated: win.close() }
 
     Connections {
@@ -125,11 +147,12 @@ ApplicationWindow {
     // undo history.
     onVisibleChanged: {
         if (visible) {
-            input.forceActiveFocus()
+            focusTool()
         } else {
             help.close()
             picker.close()
             input.text = ""
+            backend.amount = 4
         }
     }
     Timer { id: copiedFor; interval: 1800 }
@@ -285,7 +308,7 @@ ApplicationWindow {
                                 found.currentIndex = win.languages.findIndex(each => each.id === backend.language)
                             }
                             onOpened: search.forceActiveFocus()
-                            onClosed: input.forceActiveFocus()
+                            onClosed: win.focusTool()
 
                             contentItem: ColumnLayout {
                                 spacing: 6
@@ -374,6 +397,45 @@ ApplicationWindow {
                             }
                         }
                     }
+                    Label {
+                        visible: win.generates
+                        text: qsTr("Amount")
+                        color: win.quiet
+                    }
+                    TextField {
+                        id: amount
+                        objectName: "amount"
+                        visible: win.generates
+                        Layout.preferredWidth: Math.round(64 * textSize.scale)
+                        Layout.preferredHeight: 36
+                        topPadding: 0
+                        bottomPadding: 0
+                        leftPadding: 10
+                        rightPadding: 10
+                        horizontalAlignment: TextInput.AlignHCenter
+                        verticalAlignment: TextInput.AlignVCenter
+                        font.pixelSize: win.textPixels
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        validator: IntValidator { bottom: 1; top: 1000; locale: "C" }
+                        text: "4"
+                        background: Rectangle {
+                            color: theme.colors.lighter_background || theme.background
+                            border.color: amount.activeFocus ? theme.accent : win.line
+                            radius: theme.radius
+                        }
+                        onTextEdited: if (acceptableInput) backend.amount = parseInt(text)
+                        // Left empty, it goes back to the amount it last had.
+                        onActiveFocusChanged: if (!activeFocus) text = backend.amount
+                        Keys.onUpPressed: backend.amount += 1
+                        Keys.onDownPressed: backend.amount -= 1
+                        Connections {
+                            target: backend
+                            function onAmountChanged() {
+                                if (parseInt(amount.text) !== backend.amount)
+                                    amount.text = backend.amount
+                            }
+                        }
+                    }
                     Plain {
                         visible: win.generates
                         text: qsTr("New")
@@ -451,6 +513,7 @@ ApplicationWindow {
                         anchors.margins: 6
                         clip: true
                         spacing: 2
+                        ScrollBar.vertical: ScrollBar {}
                         // A new model resets the index, which would lose the
                         // picked row on every key typed.
                         property int kept: 0
@@ -514,6 +577,12 @@ ApplicationWindow {
                         onClicked: win.useResult()
                     }
                     Plain {
+                        objectName: "copyAll"
+                        visible: win.generates
+                        text: qsTr("Copy all")
+                        onClicked: backend.copyAll()
+                    }
+                    Plain {
                         objectName: "copy"
                         highlighted: true
                         enabled: win.hasResult
@@ -552,6 +621,7 @@ ApplicationWindow {
                     { keys: "Ctrl+M", action: qsTr("Switch between the tool's modes") },
                     { keys: "Ctrl+E", action: qsTr("Pick the language to format") },
                     { keys: "Ctrl+Enter", action: qsTr("Copy the result") },
+                    { keys: "Ctrl+Shift+Enter", action: qsTr("Copy all UUIDs") },
                     { keys: "Ctrl+↑ / ↓", action: qsTr("Pick which row to copy") },
                     { keys: "Ctrl+I", action: qsTr("Use the result as input") },
                     { keys: "Ctrl+G", action: qsTr("Make new UUIDs") },
@@ -565,7 +635,7 @@ ApplicationWindow {
                     spacing: 24
 
                     Label {
-                        Layout.preferredWidth: Math.round(100 * textSize.scale)
+                        Layout.preferredWidth: Math.round(130 * textSize.scale)
                         text: modelData.keys
                         color: theme.accent
                         font.bold: true

@@ -333,7 +333,7 @@ private slots:
         Backend backend;
         backend.setTool("uuid");
         const QVariantList first = backend.rows();
-        QCOMPARE(first.size(), 5);
+        QCOMPARE(first.size(), 4);
         QCOMPARE(first[0].toMap().value("value").toString().at(14), QChar('4'));
         backend.retranslate();
         QCOMPARE(backend.rows(), first);
@@ -341,6 +341,17 @@ private slots:
         QVERIFY(backend.rows() != first);
         backend.setMode(1);
         QCOMPARE(backend.rows()[0].toMap().value("value").toString().at(14), QChar('7'));
+
+        backend.setAmount(20);
+        backend.copyAll();
+        const QStringList copied = QGuiApplication::clipboard()->text().split('\n');
+        QCOMPARE(copied.size(), 20);
+        QCOMPARE(QSet<QString>(copied.begin(), copied.end()).size(), 20);
+        QCOMPARE(copied[19], backend.resultText(19));
+        backend.setAmount(0);
+        QCOMPARE(backend.amount(), 1);
+        backend.setAmount(5000);
+        QCOMPARE(backend.amount(), 1000);
     }
 
     void onlyTheLastInputCounts() {
@@ -370,6 +381,22 @@ private slots:
         QVERIFY(second.send("open"));
         QTRY_COMPARE(commands.count(), 1);
         QCOMPARE(commands[0][0].toString(), QString("open"));
+    }
+
+    void popoverHangsFromTheBar() {
+        using Layer = LayerShellQt::Window;
+        const QRect screen(1280, 0, 2560, 1440);
+        const QSize size(780, 560);
+        const auto middle = WindowController::placeNear({2500, 12}, screen, size);
+        QCOMPARE(middle.anchors, Layer::Anchors(Layer::AnchorTop | Layer::AnchorLeft));
+        QCOMPARE(middle.margins, QMargins(2500 - 1280 - 390, 6, 0, 0));
+        // It stays on the screen at either end.
+        QCOMPARE(WindowController::placeNear({3700, 12}, screen, size).margins.left(), 2560 - 780 - 6);
+        QCOMPARE(WindowController::placeNear({1300, 12}, screen, size).margins.left(), 6);
+        // Bars on the other edges.
+        QCOMPARE(WindowController::placeNear({2500, 1430}, screen, size).anchors, Layer::Anchors(Layer::AnchorBottom | Layer::AnchorLeft));
+        QCOMPARE(WindowController::placeNear({1290, 700}, screen, size).anchors, Layer::Anchors(Layer::AnchorLeft | Layer::AnchorTop));
+        QCOMPARE(WindowController::placeNear({3830, 700}, screen, size).anchors, Layer::Anchors(Layer::AnchorRight | Layer::AnchorTop));
     }
 
     void trayIconTakesTheAccent() {
@@ -601,7 +628,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("textSize", &textSize);
         engine.rootContext()->setContextProperty("backend", &backend);
-        WindowController shell(&engine);
+        WindowController shell(&engine, nullptr, dir.filePath("no-hyprctl"));
         shell.setTrayAvailable(true);
         engine.rootContext()->setContextProperty("shell", &shell);
         shell.showWindow();
@@ -699,6 +726,17 @@ private slots:
         const QString uuid = backend.resultText(0);
         QTest::keyClick(window, Qt::Key_G, Qt::ControlModifier);
         QVERIFY(backend.resultText(0) != uuid);
+        // The amount has the keyboard, selected, so typing replaces it.
+        auto *amount = item(window->contentItem(), "amount");
+        QVERIFY(amount->hasActiveFocus());
+        QCOMPARE(backend.rows().size(), 4);
+        type("20");
+        QCOMPARE(backend.rows().size(), 20);
+        type("x");
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(amount->property("text").toString(), QString("21"));
+        QTest::keyClick(window, Qt::Key_Return, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(QGuiApplication::clipboard()->text().split('\n').size(), 21);
         QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier);
         QCOMPARE(backend.tool(), QString("format"));
 
@@ -721,6 +759,39 @@ private slots:
         QTRY_VERIFY(input->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         QCOMPARE(backend.input(), QString());
+
+        // With the window open the tray brings it forward; without, it opens
+        // the popover, and closes it again. No hyprctl here, so no pointer.
+        shell.togglePopover(true);
+        QCOMPARE(engine.rootObjects().size(), 1);
+        shell.hideWindow();
+        shell.togglePopover(true);
+        QTRY_COMPARE(engine.rootObjects().size(), 2);
+        auto *popover = qobject_cast<QQuickWindow *>(engine.rootObjects().last());
+        QTRY_VERIFY(popover->isVisible());
+        QVERIFY(!window->isVisible());
+        popover->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(popover));
+        QTest::keyClick(popover, Qt::Key_F1);
+        auto *popoverHelp = popover->findChild<QObject *>("help");
+        QTRY_VERIFY(popoverHelp->property("opened").toBool());
+        QTest::keyClick(popover, Qt::Key_Escape);
+        QTRY_VERIFY(!popoverHelp->property("visible").toBool());
+        QVERIFY(popover->isVisible());
+
+        // Going from the popover to the window takes the text along.
+        QTest::keyClick(popover, 'k');
+        QCOMPARE(backend.input(), QString("k"));
+        shell.showWindow();
+        QVERIFY(!popover->isVisible() && window->isVisible());
+        QCOMPARE(backend.input(), QString("k"));
+        QCOMPARE(input->property("text").toString(), QString("k"));
+        shell.hideWindow();
+        shell.togglePopover(false);
+        QVERIFY(popover->isVisible());
+        QVERIFY(QTest::qWaitForWindowActive(popover));
+        QTest::keyClick(popover, Qt::Key_Escape);
+        QTRY_VERIFY(!popover->isVisible());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

@@ -13,6 +13,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString tool READ tool WRITE setTool NOTIFY toolChanged)
     Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    Q_PROPERTY(QString input READ input NOTIFY inputChanged)
+    Q_PROPERTY(int amount READ amount WRITE setAmount NOTIFY amountChanged)
     Q_PROPERTY(QString output READ output NOTIFY resultChanged)
     Q_PROPERTY(QVariantList rows READ rows NOTIFY resultChanged)
     Q_PROPERTY(QString note READ note NOTIFY resultChanged)
@@ -28,6 +30,8 @@ public:
     void setMode(int mode);
     QString language() const { return m_language; }
     void setLanguage(const QString &language);
+    int amount() const { return m_amount; }
+    void setAmount(int amount);
     QString input() const { return m_input; }
     void setInput(const QString &input);
     QString output() const { return m_result.text; }
@@ -41,6 +45,8 @@ public:
     Q_INVOKABLE QString resultText(int row) const;
     // Copies now, or as soon as the conversion under way is done.
     Q_INVOKABLE void copy(int row);
+    // Every row, one to a line.
+    Q_INVOKABLE void copyAll();
     Q_INVOKABLE void regenerate();
     // Says a result's words again after the language changed.
     Q_INVOKABLE void retranslate();
@@ -49,6 +55,8 @@ signals:
     void toolChanged();
     void modeChanged();
     void languageChanged();
+    void amountChanged();
+    void inputChanged();
     void copied();
     void resultChanged();
     void busyChanged();
@@ -61,6 +69,7 @@ private:
     QString m_tool = "format";
     QHash<QString, int> m_modes;
     QString m_language = "auto";
+    int m_amount = 4;
     QString m_input;
     Convert::Result m_result;
     bool m_busy = false;

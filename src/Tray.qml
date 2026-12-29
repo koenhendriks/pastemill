@@ -9,16 +9,18 @@ SystemTrayIcon {
     // Fixed for the life of the process: Qt decides it when the app starts.
     Component.onCompleted: shell.trayAvailable = available
 
-    // Never hides the window: that clears it, and a click meant to find the
-    // window again shouldn't cost the text in it.
     onActivated: reason => {
         if (reason === SystemTrayIcon.Trigger || reason === SystemTrayIcon.DoubleClick)
-            shell.showWindow()
+            shell.togglePopover(true)
     }
 
     menu: Menu {
         MenuItem {
             text: qsTr("Open Recast")
+            onTriggered: shell.openPopover(true)
+        }
+        MenuItem {
+            text: qsTr("Open as a window")
             onTriggered: shell.showWindow()
         }
         MenuItem {

@@ -41,10 +41,20 @@ void Backend::setLanguage(const QString &language) {
     convert();
 }
 
+void Backend::setAmount(int amount) {
+    amount = qBound(1, amount, 1000);
+    if (amount == m_amount)
+        return;
+    m_amount = amount;
+    emit amountChanged();
+    regenerate();
+}
+
 void Backend::setInput(const QString &input) {
     if (input == m_input)
         return;
     m_input = input;
+    emit inputChanged();
     convert();
 }
 
@@ -73,6 +83,16 @@ void Backend::copy(int row) {
     emit copied();
 }
 
+void Backend::copyAll() {
+    QStringList values;
+    for (const QVariant &row : std::as_const(m_result.rows))
+        values << row.toMap().value("value").toString();
+    if (values.isEmpty())
+        return;
+    QGuiApplication::clipboard()->setText(values.join('\n'));
+    emit copied();
+}
+
 void Backend::regenerate() {
     if (m_tool == "uuid")
         convert();
@@ -93,7 +113,7 @@ void Backend::convert() {
     const bool quick = m_tool == "uuid" || m_input.isEmpty() || (m_tool != "format" && m_input.size() <= inlineLimit);
     if (quick) {
         setBusy(false);
-        show(Convert::run(m_tool, mode(), m_language, m_input));
+        show(Convert::run(m_tool, mode(), m_language, m_input, m_amount));
         return;
     }
     // The previous result stays up meanwhile, so typing doesn't flicker.

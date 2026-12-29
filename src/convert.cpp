@@ -58,9 +58,9 @@ Convert::Result Convert::decoded(const QByteArray &bytes) {
     return result;
 }
 
-Convert::Result Convert::run(const QString &tool, int mode, const QString &language, const QString &input) {
+Convert::Result Convert::run(const QString &tool, int mode, const QString &language, const QString &input, int amount) {
     if (tool == "uuid")
-        return uuids(mode == 1);
+        return uuids(mode == 1, amount);
     if (input.isEmpty())
         return {};
     if (tool == "base64")
@@ -214,9 +214,9 @@ Convert::Result Convert::hash(const QString &input) {
     return result;
 }
 
-Convert::Result Convert::uuids(bool timeOrdered) {
+Convert::Result Convert::uuids(bool timeOrdered, int amount) {
     Result result;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < amount; ++i) {
         const QUuid uuid = timeOrdered ? QUuid::createUuidV7() : QUuid::createUuid();
         result.rows << row({}, uuid.toString(QUuid::WithoutBraces));
     }

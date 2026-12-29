@@ -9,13 +9,15 @@ Paste text, get it converted. A small developer toolbox for [Omarchy](https://om
 - **JWT** headers, payloads, and expiry. Signatures are not checked.
 - **Time**: Unix seconds to nanoseconds, ISO 8601, and RFC 2822, in UTC and local time.
 - **Hash**: MD5, SHA-1, SHA-256, and SHA-512.
-- **UUID**: five at a time, random (v4) or time-ordered (v7).
+- **UUID**: random (v4) or time-ordered (v7), up to 1000 at a time, copied one by one or all at once.
 
 Everything happens on your machine, and nothing you paste is saved. The clipboard only gets what you copy.
 
 ## In the tray
 
-Recast puts an icon in the tray. Closing the window keeps the icon, and clears what you pasted; click it to open the window again. `recast tray` starts with only the icon. To have it there from login:
+Recast puts an icon in the tray. Click it for a panel that hangs from the bar over your other windows, and click it again, or press Escape, to close it. The panel stays up while you copy something from another window. Launching Recast gives an ordinary window instead, and takes along what was in the panel. Closing either one clears what you pasted and leaves the icon.
+
+`recast popover` opens and closes the panel too, for a key binding. `recast tray` starts with only the icon. To have it there from login:
 
 ```bash
 mkdir -p ~/.config/autostart
@@ -31,18 +33,19 @@ sed "s|^Exec=recast|Exec=$(command -v recast)|" share/recast-tray.desktop > ~/.c
 | Ctrl+M | Switch between the tool's modes |
 | Ctrl+E | Pick the language to format; type to search, also by short names such as `yml`, `ts`, or `bash` |
 | Ctrl+Enter | Copy the result |
+| Ctrl+Shift+Enter | Copy all UUIDs |
 | Ctrl+Up / Ctrl+Down | Pick which row to copy |
 | Ctrl+I | Use the result as input |
 | Ctrl+G | Make new UUIDs |
 | Ctrl+L | Clear the input |
 | F1 or Ctrl+? | Show the shortcuts |
-| Ctrl+W | Close the window, to the tray |
+| Ctrl+W | Close the window, to the tray; Escape closes the panel too |
 | Ctrl+Q | Quit, tray icon included |
 
 ## Build
 
 ```bash
-sudo pacman -S --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland \
+sudo pacman -S --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland layer-shell-qt \
   prettier taplo-cli shfmt python-sqlparse libxml2
 bin/test
 cmake --install build --prefix ~/.local
