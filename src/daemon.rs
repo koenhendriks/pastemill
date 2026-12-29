@@ -58,12 +58,12 @@ pub fn receive<T: DeserializeOwned>(line: &str) -> Option<T> {
     serde_json::from_str(line).or_else(|_| serde_json::from_str(&format!("\"{line}\""))).ok()
 }
 
-pub fn socket_path() -> PathBuf {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| {
-        let user = std::env::var("USER").unwrap_or_default();
-        std::env::temp_dir().join(format!("recast-{user}"))
-    });
-    runtime.join("recast/instance.sock")
+/// Only in the user's own runtime folder. In a shared one, such as /tmp,
+/// someone else could listen first and be handed what was pasted.
+pub fn socket_path() -> std::io::Result<PathBuf> {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR").filter(|folder| !folder.is_empty());
+    let runtime = runtime.ok_or_else(|| std::io::Error::other("XDG_RUNTIME_DIR is not set"))?;
+    Ok(PathBuf::from(runtime).join("recast/instance.sock"))
 }
 
 /// Hands a command to the Recast that is running; false when there is none.

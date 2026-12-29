@@ -1,11 +1,11 @@
 //! The conversions: text in, text out, no state, so they run on any thread.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use base64::Engine;
 use base64::alphabet;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STANDARD};
-use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
+use jiff::civil::DateTime;
+use jiff::tz::{Offset, TimeZone};
+use jiff::{Timestamp, fmt::rfc2822};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 use uuid::Uuid;
@@ -213,10 +213,10 @@ pub fn jwt(input: &str) -> Outcome {
     let expiry = serde_json::from_str::<serde_json::Value>(&texts[1])
         .ok()
         .and_then(|payload| payload.get("exp")?.as_f64())
-        .and_then(|seconds| DateTime::from_timestamp_millis((seconds * 1000.0) as i64));
+        .and_then(|seconds| Timestamp::from_millisecond((seconds * 1000.0) as i64).ok());
     let note = match expiry {
         Some(when) => Msg {
-            key: if when <= Utc::now() {
+            key: if when <= Timestamp::now() {
                 key("Expired %1. The signature is not checked.")
             } else {
                 key("Expires %1. The signature is not checked.")
@@ -235,7 +235,7 @@ pub fn time(input: &str) -> Outcome {
     let invalid = || msg("Not a Unix time or an ISO 8601 date", []);
 
     let (when, note) = if input.eq_ignore_ascii_case("now") {
-        (DateTime::from_timestamp_millis(now_millis()), None)
+        (Some(Timestamp::now()), None)
     } else if digits(unsigned) && unsigned.len() <= 19 {
         let number: i64 = input.parse().map_err(|_| msg("This number is too large to be a time", []))?;
         // Today is 10 digits in seconds, 13 in milliseconds, 16 in
@@ -246,64 +246,62 @@ pub fn time(input: &str) -> Outcome {
             100_000_000_000_000..100_000_000_000_000_000 => (number.div_euclid(1000), key("Read as microseconds")),
             _ => (number.div_euclid(1_000_000), key("Read as nanoseconds")),
         };
-        (DateTime::from_timestamp_millis(millis), Some(unit))
+        (Timestamp::from_millisecond(millis).ok(), Some(unit))
     } else if let Some((whole, fraction)) = unsigned.split_once('.')
         && digits(whole)
         && whole.len() <= 11
         && digits(fraction)
     {
         let seconds: f64 = input.parse().map_err(|_| invalid())?;
-        (DateTime::from_timestamp_millis((seconds * 1000.0 + 0.5).floor() as i64), Some(key("Read as seconds")))
+        (Timestamp::from_millisecond((seconds * 1000.0 + 0.5).floor() as i64).ok(), Some(key("Read as seconds")))
     } else if let Some((when, local)) = iso_8601(input) {
         (Some(when), local.then_some(key("Read as local time")))
     } else {
-        (DateTime::parse_from_rfc2822(input).ok().map(|when| when.to_utc()), None)
+        (rfc2822::parse(input).ok().map(|when| when.timestamp()), None)
     };
     let when = when.ok_or_else(invalid)?;
 
-    let precision = if when.timestamp_subsec_millis() == 0 { SecondsFormat::Secs } else { SecondsFormat::Millis };
+    let millis = when.as_millisecond();
+    let whole = millis % 1000 == 0;
     let row = |label, value| Row { label, value };
     Ok(Output {
         rows: vec![
-            row(key("UTC"), when.to_rfc3339_opts(precision, true)),
-            row(key("Local"), when.with_timezone(&Local).to_rfc3339_opts(precision, false)),
-            row(key("Unix seconds"), when.timestamp().to_string()),
-            row(key("Unix milliseconds"), when.timestamp_millis().to_string()),
+            row(key("UTC"), when.strftime(if whole { "%FT%TZ" } else { "%FT%T%.3fZ" }).to_string()),
+            row(
+                key("Local"),
+                when.to_zoned_datetime(TimeZone::system())
+                    .strftime(if whole { "%FT%T%:z" } else { "%FT%T%.3f%:z" })
+                    .to_string(),
+            ),
+            row(key("Unix seconds"), millis.div_euclid(1000).to_string()),
+            row(key("Unix milliseconds"), millis.to_string()),
         ],
         note: note.map(|note| msg(note, [])),
         ..Output::default()
     })
 }
 
-fn now_millis() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as i64)
-}
-
 /// The time, and whether it named no zone and was read as local.
-fn iso_8601(input: &str) -> Option<(DateTime<Utc>, bool)> {
+fn iso_8601(input: &str) -> Option<(Timestamp, bool)> {
     let pattern = format::regex(
         r"(?i)^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:[.,](\d+))?)?\s*(?:(Z)|([+-])(\d\d)(?::?(\d\d))?)?)?$",
     );
     let found = pattern.captures(input).ok()??;
-    let number = |group: usize| found.get(group).map_or(Some(0), |m| m.as_str().parse::<u32>().ok());
-    let millis = found.get(7).map_or(0, |m| format!("{:0<3}", m.as_str())[..3].parse().unwrap_or(0));
-    let naive: NaiveDateTime = NaiveDate::from_ymd_opt(number(1)? as i32, number(2)?, number(3)?)?
-        .and_hms_milli_opt(number(4)?, number(5)?, number(6)?, millis)?;
+    let year = found.get(1)?.as_str().parse().ok()?;
+    let number = |group: usize| found.get(group).map_or(Some(0), |m| m.as_str().parse::<i8>().ok());
+    let nanos = found.get(7).map_or(0, |m| format!("{:0<9}", m.as_str())[..9].parse().unwrap_or(0));
+    let time = DateTime::new(year, number(2)?, number(3)?, number(4)?, number(5)?, number(6)?, nanos).ok()?;
 
     if found.get(8).is_some() {
-        return Some((naive.and_utc(), false));
+        return Some((Offset::UTC.to_timestamp(time).ok()?, false));
     }
     if let Some(sign) = found.get(9) {
-        let minutes = i64::from(number(10)? * 60 + number(11)?);
-        let offset = chrono::Duration::minutes(if sign.as_str() == "-" { -minutes } else { minutes });
-        return Some(((naive - offset).and_utc(), false));
+        let seconds = (i32::from(number(10)?) * 60 + i32::from(number(11)?)) * 60;
+        let offset = Offset::from_seconds(if sign.as_str() == "-" { -seconds } else { seconds }).ok()?;
+        return Some((offset.to_timestamp(time).ok()?, false));
     }
     // An hour that a switch to summer time skips is read as the one after it.
-    let local = Local
-        .from_local_datetime(&naive)
-        .earliest()
-        .or_else(|| Local.from_local_datetime(&(naive + chrono::Duration::hours(1))).earliest())?;
-    Some((local.to_utc(), true))
+    Some((time.to_zoned_datetime(TimeZone::system()).ok()?.timestamp(), true))
 }
 
 pub fn hash(input: &str) -> Output {

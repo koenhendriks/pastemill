@@ -138,9 +138,9 @@ fn jwt_shows_its_parts() {
         format!("{}.{}.c2ln", URL_SAFE_NO_PAD.encode(r#"{"alg":"HS256"}"#), URL_SAFE_NO_PAD.encode(payload))
     };
     for prefix in ["", "Bearer ", "Authorization: Bearer "] {
-        let expired = convert::jwt(&(prefix.to_string() + &token(r#"{"sub":"ada","exp":1000}"#))).unwrap();
-        assert_eq!(expired.text, "{\n  \"alg\": \"HS256\"\n}\n\n{\n  \"sub\": \"ada\",\n  \"exp\": 1000\n}");
-        assert!(note(&expired).starts_with("Expired 1/1/70, "), "{}", note(&expired));
+        let expired = convert::jwt(&(prefix.to_string() + &token(r#"{"sub":"ada","exp":126000}"#))).unwrap();
+        assert_eq!(expired.text, "{\n  \"alg\": \"HS256\"\n}\n\n{\n  \"sub\": \"ada\",\n  \"exp\": 126000\n}");
+        assert!(note(&expired).starts_with("Expired 1/2/70, "), "{}", note(&expired));
     }
     assert!(note(&convert::jwt(&token(r#"{"exp":99999999999}"#)).unwrap()).starts_with("Expires"));
     assert_eq!(note(&convert::jwt(&token("{}")).unwrap()), "The signature is not checked");
@@ -161,6 +161,7 @@ fn time_reads_every_unit() {
         ("2023-11-14T23:13:20+01:00", "2023-11-14T22:13:20Z", ""),
         ("2023-11-14 22:13:20Z", "2023-11-14T22:13:20Z", ""),
         ("2023-11-14T22:13:20.5Z", "2023-11-14T22:13:20.500Z", ""),
+        ("-0.5", "1969-12-31T23:59:59.500Z", "Read as seconds"),
         ("Tue, 14 Nov 2023 22:13:20 +0000", "2023-11-14T22:13:20Z", ""),
     ] {
         let output = convert::time(input).unwrap_or_else(|error| panic!("{input}: {}", say(&error)));
@@ -174,6 +175,8 @@ fn time_knows_what_is_local() {
         assert_eq!(note(&convert::time(input).unwrap()), "Read as local time");
     }
     assert!(convert::time("now").is_ok());
+    // Half a second before 1970 is still in the second before it.
+    assert_eq!(convert::time("-0.5").unwrap().rows[2].value, "-1");
     for wrong in ["yesterday", "9999999999999999999", "2023-13-01", "1.2.3", "-"] {
         assert!(convert::time(wrong).is_err(), "{wrong}");
     }

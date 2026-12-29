@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use chrono::{DateTime, Local, Utc};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 
 const CATALOGS: [(&str, &str); 3] = [
     ("en", include_str!("../i18n/en.json")),
@@ -29,7 +30,7 @@ pub struct Msg {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Arg {
     Text(String),
-    Date(DateTime<Utc>),
+    Date(Timestamp),
 }
 
 pub fn msg<const N: usize>(key: &'static str, args: [&str; N]) -> Msg {
@@ -85,13 +86,13 @@ impl Language {
         text + rest
     }
 
-    fn short_date(&self, when: DateTime<Utc>) -> String {
+    fn short_date(&self, when: Timestamp) -> String {
         let format = match self.code.split('-').next().unwrap_or_default() {
             "en" => "%-m/%-d/%y, %-I:%M %p",
             "da" => "%d.%m.%Y %H.%M",
             "nl" => "%d-%m-%Y %H:%M",
             _ => "%Y-%m-%d %H:%M",
         };
-        when.with_timezone(&Local).format(format).to_string()
+        when.to_zoned_datetime(TimeZone::system()).strftime(format).to_string()
     }
 }

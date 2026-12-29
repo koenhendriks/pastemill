@@ -48,20 +48,35 @@ sed "s|^Exec=recast|Exec=$(command -v recast)|" share/recast-tray.desktop > ~/.c
 | Ctrl+W | Close the window, to the tray; Escape closes the panel too |
 | Ctrl+Q | Quit, tray icon included |
 
-## Build
+## Install
+
+Recast is for Linux with Wayland. The panel hangs from the bar on Hyprland; anywhere else it opens as an ordinary window. It follows Omarchy's theme and language, and has a dark theme and English without it.
+
+It needs Rust 1.91 or newer to build. On Arch:
 
 ```bash
+git clone https://github.com/koenhendriks/recast
+cd recast
 sudo pacman -S --needed rust foot wl-clipboard prettier taplo-cli shfmt python-sqlparse libxml2
-cargo test
 bin/install
 ```
 
-Mago, for PHP, isn't in Arch's repositories: install it with `mise use -g mago` or from the AUR before running the tests.
+That puts it under `~/.local`; `bin/install /some/prefix` puts it elsewhere. To remove it, quit Recast and delete what was installed:
 
-It is written in Rust with [ratatui](https://ratatui.rs). `src/app.rs` is what the window does, `src/view.rs` how it looks, and `src/daemon.rs` the process behind the tray icon, which opens each window as a process of its own.
+```bash
+rm -r ~/.local/bin/recast ~/.local/share/applications/recast.desktop \
+  ~/.local/share/icons/hicolor/scalable/apps/recast.svg ~/.local/share/licenses/recast
+```
+
+Mago, for PHP, isn't in Arch's repositories: install it with `mise use -g mago` or from the AUR. All the formatters are optional to run Recast, and needed for its tests.
+
 
 JSON is formatted by Recast itself, keeping key order and numbers exactly as written. The other languages go through `prettier`, `taplo`, `shfmt`, `sqlformat`, `xmllint`, and [`mago`](https://github.com/carthage-software/mago); without one of them, Recast names the package to install.
 
+## Contributing
+
+Bug reports, languages, and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
-MIT
+[MIT](LICENSE). It started from the Omarchy app templates, under the same license.

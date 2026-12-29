@@ -1,0 +1,30 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Arch, because it packages the formatters the tests run.
+    container: archlinux:base-devel
+    env:
+      MAGO_VERSION: 1.73.0
+      MAGO_SHA256: faab2ab7b58938b3ad4e342709fa8b73b15dd1f0fe42aaed6fa50a3a354a98dc
+    steps:
+      - name: Install the tools
+        run: |
+          pacman -Syu --noconfirm --needed git rust prettier taplo-cli shfmt python-sqlparse libxml2
+          name=mago-$MAGO_VERSION-x86_64-unknown-linux-gnu
+          curl -fsSLo mago.tar.gz "https://github.com/carthage-software/mago/releases/download/$MAGO_VERSION/$name.tar.gz"
+          echo "$MAGO_SHA256  mago.tar.gz" | sha256sum -c
+          tar -xzf mago.tar.gz
+          install -m755 "$name/mago" /usr/local/bin/mago
+      - uses: actions/checkout@v7
+      - run: cargo test --locked
+      - run: cargo clippy --all-targets --locked -- -D warnings
